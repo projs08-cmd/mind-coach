@@ -142,7 +142,7 @@ a.big{display:block;padding:8px 10px;border-radius:14px;text-align:center;text-d
  <h2>이어 듣기 <button data-x>닫기</button></h2>
  <div class="row"><label for="runK">주제</label><select id="runK"><option value="">알아서 고르기</option></select></div>
  <div class="row"><label for="runN">몇 개 들을까요?</label><select id="runN"><option value="3">3개 (약 1분)</option><option value="5">5개 (약 2분)</option><option value="10">10개 (약 3~4분)</option></select></div>
- <div class="row"><label for="runB">배경 소리</label><select id="runB"><option value="pad">잔잔한 화음</option><option value="rain">빗소리</option><option value="wave">파도 소리</option><option value="">없음</option></select></div>
+ <div class="row"><label for="runB">배경 음악</label><select id="runB"><option value="pad">잔잔한 화음</option><option value="rain">빗소리</option><option value="wave">파도 소리</option><option value="">없음</option></select></div>
  <button id="runGo" class="pri big">시작하기</button>
 </div></div>
 
@@ -187,6 +187,8 @@ a.big{display:block;padding:8px 10px;border-radius:14px;text-align:center;text-d
 <div class="sheet" id="set" role="dialog" aria-modal="true" aria-label="설정"><div class="panel">
  <h2>설정 <button data-x>닫기</button></h2>
  <div class="row"><label for="recUse">들려주는 목소리</label><select id="recUse"><option value="mix">내 녹음 먼저 (없으면 휴대폰 목소리)</option><option value="only">내가 녹음한 글만 듣기</option><option value="off">휴대폰 목소리만</option></select></div>
+ <div class="row"><label for="bgm">배경 음악 (고르면 바로 들려드려요)</label><select id="bgm"><option value="pad">잔잔한 화음</option><option value="rain">빗소리</option><option value="wave">파도 소리</option><option value="">없음</option></select></div>
+ <div class="row"><label for="bgmVol">배경 음악 크기</label><select id="bgmVol"><option value="0.5">작게</option><option value="1">보통</option><option value="1.8">크게</option></select></div>
  <div class="row"><label for="voice">휴대폰 목소리</label><select id="voice"><option value="auto">자동으로 고르기</option></select></div>
  <div class="row"><label for="rate">말 빠르기</label><select id="rate"><option value="0.9">천천히</option><option value="1">보통</option><option value="1.15">빠르게</option></select></div>
  <div class="row"><label for="city">날씨 지역</label><select id="city"><option value="gwangju">광주</option><option value="seoul">서울</option><option value="busan">부산</option><option value="daegu">대구</option><option value="daejeon">대전</option><option value="incheon">인천</option><option value="ulsan">울산</option><option value="jeju">제주</option><option value="here">현재 위치 (GPS)</option></select></div>
@@ -335,7 +337,7 @@ const topic=k=>TOPICS.find(p=>p.k===k);
 
 // ---- 저장 ----
 const store={get(k,d){try{return localStorage.getItem('mc_'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('mc_'+k,v);return true}catch{return false}}};
-for(const [id,d] of [['recUse','mix'],['city','gwangju'],['rate','1'],['runN','5'],['runB','pad']]){$(id).value=store.get(id,d);if($(id).selectedIndex<0)$(id).value=d;$(id).addEventListener('change',()=>store.set(id,$(id).value))}
+for(const [id,d] of [['recUse','mix'],['city','gwangju'],['rate','1'],['runN','5'],['bgmVol','1']]){$(id).value=store.get(id,d);if($(id).selectedIndex<0)$(id).value=d;$(id).addEventListener('change',()=>store.set(id,$(id).value))}
 const FS=[.8,.9,1,1.15,1.3],FSL=['아주 작게','작게','보통','크게','아주 크게'];
 let fz=+store.get('fsz','2');if(!(fz>=0&&fz<=4))fz=2;
 const applyFz=()=>{document.documentElement.style.setProperty('--fs',FS[fz]);store.set('fsz',fz);$('fsLbl').textContent='글자 '+FSL[fz];$('fzDown').disabled=fz===0;$('fzUp').disabled=fz===4};
@@ -367,30 +369,68 @@ sky();setInterval(sky,60000);
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let ac=null;
 const actx=()=>{if(!ac||ac.state==='closed')ac=new (window.AudioContext||window.webkitAudioContext)();return ac};
-let bg=null; // 배경 소리 {g, stop}
-function bgStart(kind){
-  bgStop(.3);if(!kind)return;
-  try{
-    const x=actx();if(x.state!=='running')x.resume();
-    const g=x.createGain(),n=[];g.gain.value=0.0001;g.connect(x.destination);
-    if(kind==='pad'){
-      [[196,.05],[246.94,.035],[293.66,.035],[392,.018]].forEach(([f,v],i)=>{
-        const o=x.createOscillator(),a=x.createGain(),l=x.createOscillator(),lg=x.createGain();
-        o.frequency.value=f;a.gain.value=v;l.frequency.value=.05+i*.023;lg.gain.value=v*.7;
-        l.connect(lg);lg.connect(a.gain);o.connect(a);a.connect(g);o.start();l.start();n.push(o,l)});
-    }else{
-      const b=x.createBuffer(1,x.sampleRate*4,x.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-      const s=x.createBufferSource(),f=x.createBiquadFilter(),a=x.createGain();s.buffer=b;s.loop=true;f.type='lowpass';
-      f.frequency.value=kind==='rain'?5200:650;a.gain.value=kind==='rain'?.05:.13;s.connect(f);f.connect(a);
-      if(kind==='rain'){const h=x.createBiquadFilter();h.type='highpass';h.frequency.value=700;a.connect(h);h.connect(g)}
-      else{const l=x.createOscillator(),lg=x.createGain();l.frequency.value=.11;lg.gain.value=.1;l.connect(lg);lg.connect(a.gain);a.connect(g);l.start();n.push(l)}
-      s.start();n.push(s);
-    }
-    g.gain.setTargetAtTime(1,x.currentTime,1);bg={g,n};
-  }catch{bg=null}
+// ---- 배경 음악 ----
+// 녹음에는 목소리만 담고, 들려줄 때 음악을 함께 틀어요. 그래서 음악을 바꿔도 다시 녹음하지 않아도 돼요
+let bg=null,songs=[];const live=new Set(); // live: 작아지는 중인 소리까지 모두
+const bgKind=()=>$('bgm').value;
+// 드라이빙 코치에 불러온 곡을 읽기만 해요. 저장소가 없으면 새로 만들지 않아요
+const songDb=()=>new Promise((res,rej)=>{const r=indexedDB.open('drivingCoach');r.onupgradeneeded=()=>r.transaction.abort();r.onsuccess=()=>res(r.result);r.onerror=e=>{e.preventDefault();rej(r.error)}});
+async function songGet(st,fn){const db=await songDb();try{return await new Promise((res,rej)=>{const q=fn(db.transaction(st).objectStore(st));q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}finally{db.close()}}
+async function fillSongs(){
+  try{songs=(await songGet('meta',o=>o.getAll())).filter(q=>q&&q.id!=null).sort((a,b)=>a.id-b.id)}catch{songs=[]}
+  const v=store.get('runB','pad');
+  for(const id of ['bgm','runB']){const el=$(id);while(el.options.length>4)el.remove(4);
+    if(songs.length)el.add(new Option('내 곡 중에서 아무거나','any'));
+    songs.forEach((q,i)=>el.add(new Option(`내 곡 ${i+1}. ${q.name}`,'song:'+q.id)));
+    el.value=v;if(el.selectedIndex<0)el.value='pad'}
 }
-function bgStop(sec=1){if(!bg)return;const {g,n}=bg,t=ac.currentTime;bg=null;try{g.gain.cancelScheduledValues(t);g.gain.setTargetAtTime(0.0001,t,sec/3);n.forEach(o=>o.stop(t+sec*2));setTimeout(()=>g.disconnect(),sec*2000+300)}catch{}}
-const duck=on=>{if(bg)bg.g.gain.setTargetAtTime(on?.4:1,ac.currentTime,.4)};
+function synth(x,g,kind){
+  const n=[];
+  if(kind==='rain'||kind==='wave'){
+    const b=x.createBuffer(1,x.sampleRate*4,x.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    const s=x.createBufferSource(),f=x.createBiquadFilter(),a=x.createGain();s.buffer=b;s.loop=true;f.type='lowpass';
+    f.frequency.value=kind==='rain'?5200:650;a.gain.value=kind==='rain'?.05:.13;s.connect(f);f.connect(a);
+    if(kind==='rain'){const h=x.createBiquadFilter();h.type='highpass';h.frequency.value=700;a.connect(h);h.connect(g)}
+    else{const l=x.createOscillator(),lg=x.createGain();l.frequency.value=.11;lg.gain.value=.1;l.connect(lg);lg.connect(a.gain);a.connect(g);l.start();n.push(l)}
+    s.start();n.push(s);
+  }else [[196,.05],[246.94,.035],[293.66,.035],[392,.018]].forEach(([f,v],i)=>{
+    const o=x.createOscillator(),a=x.createGain(),l=x.createOscillator(),lg=x.createGain();
+    o.frequency.value=f;a.gain.value=v;l.frequency.value=.05+i*.023;lg.gain.value=v*.7;
+    l.connect(lg);lg.connect(a.gain);o.connect(a);a.connect(g);o.start();l.start();n.push(o,l)});
+  return ()=>n.forEach(o=>{try{o.stop()}catch{}});
+}
+async function bgStart(kind,my){
+  if(!kind)return false;
+  try{
+    const x=actx();
+    if(x.state!=='running')await Promise.race([x.resume().catch(()=>{}),wait(1200)]);
+    if(x.state!=='running'||my!==talk)return false;
+    const g=x.createGain();g.gain.value=0;g.connect(x.destination);
+    let lv=+$('bgmVol').value,off=null;
+    const sg=kind==='any'?songs[Math.floor(Math.random()*songs.length)]:songs.find(q=>'song:'+q.id===kind);
+    if(sg){
+      const el=new Audio();let url='';off=()=>{el.pause();el.removeAttribute('src');el.load();if(url)URL.revokeObjectURL(url)};
+      try{
+        const d=await songGet('audio',o=>o.get(sg.id));if(my!==talk)return false;
+        el.loop=true;el.src=url=URL.createObjectURL(new Blob([d.data],{type:sg.type||'audio/mpeg'}));
+        x.createMediaElementSource(el).connect(g);
+        await Promise.race([el.play(),wait(4000).then(()=>{throw 0})]);
+        if(my!==talk){off();return false}
+        lv*=.25;
+      }catch{off();off=null;if(my!==talk)return false} // 곡을 틀 수 없으면 잔잔한 화음으로
+    }
+    if(!off)off=synth(x,g,kind);
+    const b={x,g,lv,kill(){if(live.delete(b)){off();g.disconnect()}}};live.add(b);bg=b;
+    g.gain.setTargetAtTime(lv,x.currentTime,.4);return true;
+  }catch{return false}
+}
+function bgStop(sec=1){
+  if(!bg)return;const b=bg,t=b.x.currentTime;bg=null;
+  try{b.g.gain.cancelScheduledValues(t);b.g.gain.setTargetAtTime(0,t,sec/4)}catch{}
+  setTimeout(b.kill,sec*1000+100);
+}
+const bgCut=()=>{bg=null;[...live].forEach(b=>b.kill())}; // 녹음 직전에는 바로 꺼요
+const duck=on=>{if(bg)bg.g.gain.setTargetAtTime(bg.lv*(on?.55:1),bg.x.currentTime,.4)};
 
 let koVoices=[],koVoice=null,speaking=null;
 const vlang=v=>(v.lang||'').replace('_','-').toLowerCase();
@@ -497,7 +537,9 @@ const hello=()=>{const h=new Date().getHours();return h<5?'늦은 시간까지 �
 let runLbl='';
 function label(){$('status').textContent=running?runLbl:hello()+(wx?` · ${wx.name} ${wx.desc} ${wx.t}°`:'')}
 function show(x){cur=x;$('msg').textContent=x.t;likeUi()}
-async function tell(x){hush();show(x);const my=talk;setTalk(true);await sayMind(x.t,my);if(my===talk)setTalk(false)}
+async function tell(x){hush();show(x);const my=talk;setTalk(true);await sayBg(x.t,my);if(my===talk){bgStop(2.5);setTalk(false)}}
+// 배경 음악을 먼저 깔고 말해요
+async function sayBg(t,my){if(await bgStart(bgKind(),my))await wait(1300);if(my===talk)await sayMind(t,my)}
 $('sun').onclick=()=>{if(talking)hush();else if(cur){actx();tell(cur)}};
 $('other').onclick=()=>{actx();tell(word())};
 
@@ -506,7 +548,7 @@ let lock=null;
 async function awake(on){try{if(on){const l=await navigator.wakeLock.request('screen');if(running)lock=l;else l.release()}else if(lock){lock.release();lock=null}}catch{}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&running)awake(true)});
 async function run(n,k,b){
-  hush();const my=talk;running=true;setTalk(true);bgStart(b);awake(true);
+  hush();const my=talk;running=true;setTalk(true);bgStart(b,my);awake(true);
   for(let i=1;i<=n;i++){
     runLbl=`이어 듣기 ${i} / ${n}`+(k?` · ${topic(k).n}`:'');label();show(word(k));
     await wait(i>1?600:b?2500:300);if(my!==talk)return;
@@ -592,7 +634,7 @@ function dropRec(redo){if(rec&&rec.state==='recording'){rec.cancel=true;rec.redo
 onClose.recSheet=()=>{dropRec();hush()};
 async function startRec(){
   if(!navigator.mediaDevices||!window.MediaRecorder){recInfo('이 화면에서는 녹음할 수 없어요. 깃허브 주소를 크롬이나 사파리로 열어 주세요.');return}
-  hush();recBusy=true;if(!recSt)recInfo('마이크를 준비하고 있어요…');showRec();
+  hush();bgCut();recBusy=true;if(!recSt)recInfo('마이크를 준비하고 있어요…');showRec();
   const k0=recK;
   try{if(!recSt||!recSt.active)recSt=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:true,autoGainControl:true}})}
   catch(e){recBusy=false;showRec();recInfo(e&&e.name==='NotAllowedError'?'마이크가 막혀 있어요. 브라우저의 사이트 설정에서 마이크를 허용해 주세요.':'마이크를 켜지 못했어요. 다른 앱이 쓰고 있는지 확인해 주세요.');return}
@@ -631,7 +673,7 @@ $('recOpen').onclick=()=>{hush();build();showTopics();openS('recSheet')};
 $('recBtn').onclick=()=>{if(rec){if(rec.state==='recording')rec.stop()}else startRec()};
 $('recPlay').onclick=async()=>{
   hush();const t=recList()[recI].t,my=talk;recInfo('');
-  try{const r=await recDo('readonly',o=>o.get(t)),c=await decode(r.data);if(my!==talk)return;if(!await playBuf(c))throw 0}catch{if(my===talk)recInfo('소리를 틀지 못했어요. 한 번 더 눌러 주세요.')}
+  try{const r=await recDo('readonly',o=>o.get(t)),c=await decode(r.data);if(my!==talk)return;if(await bgStart(bgKind(),my))await wait(1300);if(my!==talk)return;duck(true);if(!await playBuf(c))throw 0;if(my===talk)bgStop(2)}catch{if(my===talk){bgStop();recInfo('소리를 틀지 못했어요. 한 번 더 눌러 주세요.')}}
 };
 $('recDel').onclick=async()=>{
   const x=recList()[recI],t=x.t;
@@ -697,10 +739,16 @@ async function weather(){
 }
 $('city').addEventListener('change',weather);setInterval(weather,18e5);
 
-$('openSet').onclick=()=>openS('set');
+$('openSet').onclick=()=>openS('set');onClose.set=hush;
+// 배경 음악은 설정과 이어 듣기에서 같은 것을 써요. 설정에서 고르면 바로 들려줘요
+function setBgm(v){store.set('runB',v);$('bgm').value=$('runB').value=v}
+const bgTry=async()=>{hush();actx();const my=talk,x=$('recUse').value!=='off'&&LINES.find(q=>recs.has(q.t));await sayBg(x?x.t:'오늘도 당신을 응원해요.',my);if(my===talk)bgStop(2.5)};
+$('bgm').addEventListener('change',()=>{setBgm($('bgm').value);bgTry()});$('bgmVol').addEventListener('change',bgTry);
+$('runB').addEventListener('change',()=>setBgm($('runB').value));
+fillSongs();document.addEventListener('visibilitychange',()=>{if(!document.hidden)fillSongs()});
 const sample=async()=>{hush();const my=talk;await speakSoft('안녕하세요, 마음코칭이에요. 오늘도 당신을 응원해요.',my)};
 $('test').onclick=sample;$('voice').addEventListener('change',()=>{store.set('voice',$('voice').value);useVoice();sample()});
-addEventListener('pagehide',hush);
+addEventListener('pagehide',()=>{hush();bgCut()});
 
 pickUi();label();likeUi();
 // 날씨를 잠깐 기다렸다가 지금에 맞는 첫 말을 골라요
