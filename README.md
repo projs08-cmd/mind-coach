@@ -2,7 +2,7 @@
 
 마음에 힘이 되는 짧은 말을 목소리로 들려주는 앱입니다. 드라이빙 코치의 마음코칭 기능을 일상에서 쓰도록 따로 떼어 만들었습니다.
 
-**바로 열기:** https://projs08-cmd.github.io/maum-coach/
+**바로 열기:** https://projs08-cmd.github.io/mind-coach/
 
 ## 기능
 
@@ -33,7 +33,7 @@
 
 ## 깃허브에 올리기
 
-1. 깃허브에서 **maum-coach** 라는 이름으로 새 공개 저장소를 만듭니다.
+1. 깃허브에서 **mind-coach** 라는 이름으로 새 공개 저장소를 만듭니다.
 2. `index.html`, `manifest.webmanifest`, `icon-512.png`, `icon-192.png`, `apple-touch-icon.png`, `README.md`를 올립니다.
 3. **Settings → Pages**에서 Branch를 **main**으로 고르고 저장합니다.
 
